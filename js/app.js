@@ -200,7 +200,7 @@
     }, { passive: true });
   }
 
-    function openViewer(index) {
+  function openViewer(index) {
     if (index < 0 || index >= state.list.length) return;
     state.index = index;
     state.lastFocus = document.activeElement;
@@ -209,8 +209,11 @@
     el.viewer.hidden = false;
     document.body.classList.add('no-scroll');
     
-    // Push a state to history so the back button closes the viewer
-    history.pushState({ viewerOpen: true }, '');
+    // Tell the browser we opened a new "page" so the back button catches it
+    if (!history.state || !history.state.viewerOpen) {
+      history.pushState({ viewerOpen: true }, '');
+    }
+    
     el.vClose.focus();
   }
 
@@ -219,12 +222,14 @@
     
     el.viewer.hidden = true;
     document.body.classList.remove('no-scroll');
-    el.vImg.classList.remove('zoomed'); // Reset zoom
+    el.vImg.classList.remove('zoomed');
     el.vImg.removeAttribute('src');
     
     if (!fromPopState) {
-      // If they clicked the close button or pressed Esc, go back in history
-      history.back();
+      // Safely go back in history only if we are on our fake "viewer" page
+      if (history.state && history.state.viewerOpen) {
+        history.back();
+      }
     }
 
     if (state.lastFocus && state.lastFocus.focus) state.lastFocus.focus();
@@ -390,9 +395,11 @@
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(applyJustifiedLayout, 150);
   });
-  // Handle phone back button / browser back button
+
+  // Listen for the mobile back gesture / browser back button
   window.addEventListener('popstate', (e) => {
     if (!el.viewer.hidden) {
-      closeViewer(true); // true means it was closed by the back button
+      closeViewer(true); // true means the back button triggered it
     }
   });
+})();
