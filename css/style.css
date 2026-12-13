@@ -170,7 +170,6 @@ main {
 
 .filter-dropdown:hover { border-color: rgba(232, 215, 174, 0.4); }
 .filter-dropdown:focus-visible { outline: 1px solid var(--gold); outline-offset: 2px; }
-
 .filter-dropdown option {
   background: var(--black);
   color: var(--parchment);
@@ -243,11 +242,11 @@ main {
   justify-content: center;
   padding: clamp(0.75rem, 3vw, 2.5rem);
   background: rgba(0, 0, 0, 0.96);
-  overflow: auto; /* Allows scrolling when the image is zoomed in */
+  overflow: hidden; /* Changed from auto, handled by JS pan */
 }
 
 .v-figure {
-  margin: auto; /* Pushes content to center even when zoomed/scrolling */
+  margin: auto;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -262,14 +261,18 @@ main {
   max-height: 78vh;
   box-shadow: 0 24px 70px rgba(0, 0, 0, 0.85);
   cursor: zoom-in;
-  transition: transform 0.2s ease;
+  transition: transform 0.3s ease;
+  user-select: none; /* Stops text selection while dragging */
+  -webkit-user-drag: none;
 }
 
-/* When the user clicks to zoom */
+/* When zoomed, we disable the transition for smooth dragging */
 .v-img.zoomed {
-  max-width: none;
-  max-height: none;
-  cursor: zoom-out;
+  cursor: grab;
+  transition: none;
+}
+.v-img.zoomed:active {
+  cursor: grabbing;
 }
 
 .v-date {
@@ -279,6 +282,7 @@ main {
   color: var(--parchment-dim);
 }
 
+/* Force clean buttons on mobile */
 .v-btn {
   position: absolute;
   display: grid;
@@ -288,10 +292,15 @@ main {
   font-size: 2rem;
   line-height: 1;
   color: var(--parchment-dim);
-  background: transparent;
-  border: 0;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
   cursor: pointer;
   transition: color 0.2s, opacity 0.2s;
+  -webkit-appearance: none;
+  appearance: none;
+  -webkit-tap-highlight-color: transparent;
+  outline: none;
 }
 .v-btn:hover { color: var(--parchment); }
 .v-btn:disabled { opacity: 0.2; cursor: default; }
@@ -335,7 +344,6 @@ main {
   padding: clamp(2rem, 7vw, 4.5rem) var(--pad) 3rem;
   text-align: center;
 }
-
 .bottle-icon {
   display: block;
   width: 54px;
@@ -344,16 +352,12 @@ main {
   color: var(--parchment-dim);
   opacity: 0.85;
 }
-
 .bottle {
   border: 1px solid var(--rule);
   border-radius: 3px;
   padding: clamp(1.75rem, 5vw, 3rem) clamp(1.25rem, 4vw, 2.5rem);
-  background:
-    radial-gradient(120% 90% at 50% 0%, rgba(232, 215, 174, 0.07), transparent 65%),
-    #060504;
+  background: radial-gradient(120% 90% at 50% 0%, rgba(232, 215, 174, 0.07), transparent 65%), #060504;
 }
-
 .bottle-title {
   margin: 0 0 1rem;
   font-family: var(--font-head);
@@ -361,14 +365,12 @@ main {
   font-size: clamp(1.5rem, 4vw, 2rem);
   letter-spacing: 0.06em;
 }
-
 .bottle-text {
   margin: 0 0 1.5rem;
   font-style: italic;
   font-size: 1.05rem;
   color: var(--parchment-dim);
 }
-
 .bottle-mail {
   display: inline-block;
   font-family: var(--font-head);
@@ -380,7 +382,6 @@ main {
   padding-bottom: 0.15rem;
 }
 .bottle-mail:hover { color: var(--gold); border-color: var(--gold); }
-
 .back-link {
   margin-top: 2rem;
   font-size: 0.9rem;

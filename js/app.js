@@ -25,6 +25,16 @@
     lastFocus: null,
   };
 
+  // Zoom and Pan variables
+  let currentScale = 1;
+  let panX = 0;
+  let panY = 0;
+  let isDragging = false;
+  let hasDragged = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let lastTap = 0;
+
   start();
 
   async function start() {
@@ -77,7 +87,6 @@
   function buildFilters() {
     el.filters.innerHTML = '';
 
-    // 1. Create the "All" button
     const allBtn = document.createElement('button');
     allBtn.type = 'button';
     allBtn.className = 'filter';
@@ -86,12 +95,10 @@
     allBtn.setAttribute('aria-pressed', String(state.filter === 'all'));
     el.filters.appendChild(allBtn);
 
-    // 2. Create the Dropdown
     const select = document.createElement('select');
     select.className = 'filter-dropdown';
     select.id = 'trip-select';
 
-    // Default option
     const defaultOpt = document.createElement('option');
     defaultOpt.value = '';
     defaultOpt.textContent = 'Select a voyage...';
@@ -99,7 +106,6 @@
     defaultOpt.selected = true;
     select.appendChild(defaultOpt);
 
-    // Populate with ALL trips, EXCEPT "Other"
     for (const trip of state.data.trips) {
       if (trip.name.toLowerCase() === 'other') continue; 
       
@@ -141,12 +147,9 @@
       if (e.target.id === 'trip-select') {
         const slug = e.target.value;
         if (!slug) return; 
-
         state.filter = slug;
-
         const allBtn = el.filters.querySelector('.filter[data-slug="all"]');
         if (allBtn) allBtn.setAttribute('aria-pressed', 'false');
-
         render();
       }
     });
@@ -160,12 +163,18 @@
     el.vPrev.addEventListener('click', () => step(-1));
     el.vNext.addEventListener('click', () => step(1));
 
-    // Toggle zoom when clicking the large image
-    el.vImg.addEventListener('click', (e) => {
-      e.stopPropagation(); 
-      el.vImg.classList.toggle('zoomed');
-    });
+    // --- PC Zoom and Pan ---
+    el.vImg.addEventListener('mousedown', startDrag);
+    window.addEventListener('mousemove', onDrag);
+    window.addEventListener('mouseup', endDrag);
 
+    // --- Mobile Zoom and Pan ---
+    el.vImg.addEventListener('touchstart', startDrag, { passive: false });
+    window.addEventListener('touchmove', onDrag, { passive: false });
+    window.addEventListener('touchend', endDrag);
+    window.addEventListener('touchcancel', endDrag);
+
+    // --- Viewer Global Events ---
     el.viewer.addEventListener('click', (e) => {
       if (e.target.closest('.v-figure') || e.target.closest('.v-btn')) return;
       closeViewer(false);
@@ -178,27 +187,35 @@
       else if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
     });
 
-    let startX = null;
-    let startY = null;
+    let swipeStartX = null;
+    let swipeStartY = null;
 
     el.viewer.addEventListener('touchstart', (e) => {
-      if (e.touches.length !== 1 || el.vImg.classList.contains('zoomed')) { 
-        startX = null; 
+      // Disable swipe navigation if zoomed in
+      if (e.touches.length !== 1 || currentScale > 1) { 
+        swipeStartX = null; 
         return; 
       }
-      startX = e.touches[0].clientX;
-      startY = e.touches[0].clientY;
+      swipeStartX = e.touches[0].clientX;
+      swipeStartY = e.touches[0].clientY;
     }, { passive: true });
 
     el.viewer.addEventListener('touchend', (e) => {
-      if (startX === null) return;
-      const dx = e.changedTouches[0].clientX - startX;
-      const dy = e.changedTouches[0].clientY - startY;
-      startX = null;
+      if (swipeStartX === null) return;
+      const dx = e.changedTouches[0].clientX - swipeStartX;
+      const dy = e.changedTouches[0].clientY - swipeStartY;
+      swipeStartX = null;
       if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.4) {
         step(dx < 0 ? 1 : -1);
       }
     }, { passive: true });
+
+    // Handle Back Button
+    window.addEventListener('hashchange', () => {
+      if (window.location.hash !== '#photo' && !el.viewer.hidden) {
+        closeViewer(true); 
+      }
+    });
   }
 
   function openViewer(index) {
@@ -210,7 +227,6 @@
     el.viewer.hidden = false;
     document.body.classList.add('no-scroll');
     
-    // Set the hash so mobile back buttons catch it
     if (window.location.hash !== '#photo') {
       window.location.hash = 'photo';
     }
@@ -223,7 +239,7 @@
     
     el.viewer.hidden = true;
     document.body.classList.remove('no-scroll');
-    el.vImg.classList.remove('zoomed');
+    resetZoom();
     el.vImg.removeAttribute('src');
     
     if (!fromHashChange && window.location.hash === '#photo') {
@@ -245,6 +261,7 @@
     const photo = state.list[state.index];
     if (!photo) return;
 
+    resetZoom(); // Reset zoom when changing photos
     el.vImg.src = photo.full;
     el.vImg.alt = `${photo.trip}, ${formatDate(photo.date)}`;
     if (photo.w && photo.h) {
@@ -265,16 +282,92 @@
     }
   }
 
+  // --- Zoom & Pan Logic ---
+  function updateTransform() {
+    el.vImg.style.transform = `translate(${panX}px, ${panY}px) scale(${currentScale})`;
+  }
+
+  function resetZoom() {
+    currentScale = 1;
+    panX = 0;
+    panY = 0;
+    el.vImg.classList.remove('zoomed');
+    el.vImg.style.transform = '';
+    el.vImg.style.transformOrigin = '';
+  }
+
+  function toggleZoom(x, y) {
+    if (currentScale === 1) {
+      currentScale = 2.5;
+      el.vImg.classList.add('zoomed');
+      const rect = el.vImg.getBoundingClientRect();
+      
+      // Calculate where on the image the user clicked (as a percentage)
+      const originX = ((x - rect.left) / rect.width) * 100;
+      const originY = ((y - rect.top) / rect.height) * 100;
+      
+      el.vImg.style.transformOrigin = `${originX}% ${originY}%`;
+    } else {
+      resetZoom();
+    }
+    updateTransform();
+  }
+
+  function startDrag(e) {
+    if (currentScale === 1) return;
+    e.stopPropagation(); // Stop viewer from closing/swiping
+    isDragging = true;
+    hasDragged = false;
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    dragStartX = clientX - panX;
+    dragStartY = clientY - panY;
+  }
+
+  function onDrag(e) {
+    if (!isDragging) return;
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    
+    if (Math.abs(clientX - (dragStartX + panX)) > 5 || Math.abs(clientY - (dragStartY + panY)) > 5) {
+      hasDragged = true;
+    }
+    
+    panX = clientX - dragStartX;
+    panY = clientY - dragStartY;
+    updateTransform();
+    if (e.cancelable) e.preventDefault();
+  }
+
+  function endDrag(e) {
+    if (!isDragging) return;
+    isDragging = false;
+    
+    if (!hasDragged) {
+      if (e.changedTouches) {
+        // Mobile Double Tap Check
+        const now = Date.now();
+        if (now - lastTap < 300) {
+          toggleZoom(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+          lastTap = 0; 
+        } else {
+          lastTap = now;
+        }
+      } else {
+        // PC Single Click Check
+        toggleZoom(e.clientX, e.clientY);
+      }
+    }
+  }
+
+  // --- Rendering & Layout ---
   function formatDate(iso) {
     if (!iso) return '';
     const [year, month, day] = iso.split('-').map(Number);
     if (!year || !month || !day) return iso;
     const date = new Date(Date.UTC(year, month - 1, day));
     return date.toLocaleDateString('en-GB', {
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-      timeZone: 'UTC',
+      day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
     });
   }
 
@@ -332,7 +425,6 @@
     if (containerWidth === 0) return;
 
     const isMobile = window.innerWidth <= 640;
-    
     const targetHeight = isMobile ? 160 : 260; 
     const maxHeight = isMobile ? 170 : 270; 
     const gap = 6;
@@ -389,13 +481,6 @@
   window.addEventListener('resize', () => {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(applyJustifiedLayout, 150);
-  });
-
-  // Listen for the mobile back gesture / browser back button
-  window.addEventListener('hashchange', () => {
-    if (window.location.hash !== '#photo' && !el.viewer.hidden) {
-      closeViewer(true); 
-    }
   });
 
 })();
