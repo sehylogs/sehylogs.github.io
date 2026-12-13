@@ -99,8 +99,10 @@
     defaultOpt.selected = true;
     select.appendChild(defaultOpt);
 
-    // Populate with ALL trips
+    // Populate with ALL trips, EXCEPT "Other"
     for (const trip of state.data.trips) {
+      if (trip.name.toLowerCase() === 'other') continue; 
+      
       const opt = document.createElement('option');
       opt.value = trip.slug;
       opt.textContent = trip.name;
@@ -154,24 +156,24 @@
       if (cell) openViewer(Number(cell.dataset.index));
     });
 
-    el.vClose.addEventListener('click', closeViewer);
+    el.vClose.addEventListener('click', () => closeViewer(false));
     el.vPrev.addEventListener('click', () => step(-1));
     el.vNext.addEventListener('click', () => step(1));
 
-        // Toggle zoom when clicking the large image
+    // Toggle zoom when clicking the large image
     el.vImg.addEventListener('click', (e) => {
-      e.stopPropagation(); // Stop the viewer from closing
+      e.stopPropagation(); 
       el.vImg.classList.toggle('zoomed');
     });
 
     el.viewer.addEventListener('click', (e) => {
       if (e.target.closest('.v-figure') || e.target.closest('.v-btn')) return;
-      closeViewer();
+      closeViewer(false);
     });
 
     document.addEventListener('keydown', (e) => {
       if (el.viewer.hidden) return;
-      if (e.key === 'Escape') { e.preventDefault(); closeViewer(); }
+      if (e.key === 'Escape') { e.preventDefault(); closeViewer(false); }
       else if (e.key === 'ArrowRight') { e.preventDefault(); step(1); }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
     });
@@ -180,7 +182,6 @@
     let startY = null;
 
     el.viewer.addEventListener('touchstart', (e) => {
-      // Don't swipe if zoomed in, or if it's a multi-touch (pinch) gesture
       if (e.touches.length !== 1 || el.vImg.classList.contains('zoomed')) { 
         startX = null; 
         return; 
@@ -209,15 +210,15 @@
     el.viewer.hidden = false;
     document.body.classList.add('no-scroll');
     
-    // Tell the browser we opened a new "page" so the back button catches it
-    if (!history.state || !history.state.viewerOpen) {
-      history.pushState({ viewerOpen: true }, '');
+    // Set the hash so mobile back buttons catch it
+    if (window.location.hash !== '#photo') {
+      window.location.hash = 'photo';
     }
     
     el.vClose.focus();
   }
 
-  function closeViewer(fromPopState = false) {
+  function closeViewer(fromHashChange = false) {
     if (el.viewer.hidden) return;
     
     el.viewer.hidden = true;
@@ -225,11 +226,8 @@
     el.vImg.classList.remove('zoomed');
     el.vImg.removeAttribute('src');
     
-    if (!fromPopState) {
-      // Safely go back in history only if we are on our fake "viewer" page
-      if (history.state && history.state.viewerOpen) {
-        history.back();
-      }
+    if (!fromHashChange && window.location.hash === '#photo') {
+      history.back();
     }
 
     if (state.lastFocus && state.lastFocus.focus) state.lastFocus.focus();
@@ -324,8 +322,6 @@
       }
     }
     
-    // THE FIX: Tell the browser to wait 1 frame for the layout to settle
-    // before running the math. This prevents the 0px width bug.
     requestAnimationFrame(applyJustifiedLayout);
   }
 
@@ -333,7 +329,6 @@
     if (!el.grid) return;
     const containerWidth = el.grid.clientWidth;
     
-    // If the width is still 0, abort (prevents 0x0 images)
     if (containerWidth === 0) return;
 
     const isMobile = window.innerWidth <= 640;
@@ -397,9 +392,10 @@
   });
 
   // Listen for the mobile back gesture / browser back button
-  window.addEventListener('popstate', (e) => {
-    if (!el.viewer.hidden) {
-      closeViewer(true); // true means the back button triggered it
+  window.addEventListener('hashchange', () => {
+    if (window.location.hash !== '#photo' && !el.viewer.hidden) {
+      closeViewer(true); 
     }
   });
+
 })();

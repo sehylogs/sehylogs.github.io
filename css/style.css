@@ -232,6 +232,8 @@ main {
 }
 .grid > .trip-heading:first-child { margin-top: 0; }
 
+/* ---------- viewer ---------- */
+
 .viewer {
   position: fixed;
   inset: 0;
@@ -259,7 +261,7 @@ main {
   max-width: min(94vw, 1800px);
   max-height: 78vh;
   box-shadow: 0 24px 70px rgba(0, 0, 0, 0.85);
-  cursor: zoom-in; /* Shows the user they can zoom */
+  cursor: zoom-in;
   transition: transform 0.2s ease;
 }
 
@@ -268,6 +270,44 @@ main {
   max-width: none;
   max-height: none;
   cursor: zoom-out;
+}
+
+.v-date {
+  font-size: 0.9rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--parchment-dim);
+}
+
+.v-btn {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  padding: 0.4rem 0.7rem;
+  font-family: var(--font-body);
+  font-size: 2rem;
+  line-height: 1;
+  color: var(--parchment-dim);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  transition: color 0.2s, opacity 0.2s;
+}
+.v-btn:hover { color: var(--parchment); }
+.v-btn:disabled { opacity: 0.2; cursor: default; }
+.v-btn:focus-visible { outline: 1px solid var(--gold); outline-offset: 2px; }
+
+.v-prev, .v-next { top: 50%; transform: translateY(-50%); }
+.v-prev { left: max(0.25rem, 1.5vw); }
+.v-next { right: max(0.25rem, 1.5vw); }
+.v-close { top: 0.6rem; right: 0.6rem; font-size: 1.8rem; }
+
+@media (max-width: 640px) {
+  .viewer { padding-bottom: 4.5rem; }
+  .v-prev, .v-next { top: auto; bottom: 0.75rem; transform: none; font-size: 2.2rem; }
+  .v-prev { left: 1rem; }
+  .v-next { right: 1rem; }
+  .v-img { max-height: 70vh; }
 }
 
 /* ---------- footer ---------- */
