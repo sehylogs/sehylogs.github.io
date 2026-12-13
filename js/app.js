@@ -158,6 +158,12 @@
     el.vPrev.addEventListener('click', () => step(-1));
     el.vNext.addEventListener('click', () => step(1));
 
+        // Toggle zoom when clicking the large image
+    el.vImg.addEventListener('click', (e) => {
+      e.stopPropagation(); // Stop the viewer from closing
+      el.vImg.classList.toggle('zoomed');
+    });
+
     el.viewer.addEventListener('click', (e) => {
       if (e.target.closest('.v-figure') || e.target.closest('.v-btn')) return;
       closeViewer();
@@ -174,7 +180,11 @@
     let startY = null;
 
     el.viewer.addEventListener('touchstart', (e) => {
-      if (e.touches.length !== 1) { startX = null; return; }
+      // Don't swipe if zoomed in, or if it's a multi-touch (pinch) gesture
+      if (e.touches.length !== 1 || el.vImg.classList.contains('zoomed')) { 
+        startX = null; 
+        return; 
+      }
       startX = e.touches[0].clientX;
       startY = e.touches[0].clientY;
     }, { passive: true });
@@ -190,7 +200,7 @@
     }, { passive: true });
   }
 
-  function openViewer(index) {
+    function openViewer(index) {
     if (index < 0 || index >= state.list.length) return;
     state.index = index;
     state.lastFocus = document.activeElement;
@@ -198,13 +208,25 @@
     updateViewer();
     el.viewer.hidden = false;
     document.body.classList.add('no-scroll');
+    
+    // Push a state to history so the back button closes the viewer
+    history.pushState({ viewerOpen: true }, '');
     el.vClose.focus();
   }
 
-  function closeViewer() {
+  function closeViewer(fromPopState = false) {
+    if (el.viewer.hidden) return;
+    
     el.viewer.hidden = true;
     document.body.classList.remove('no-scroll');
+    el.vImg.classList.remove('zoomed'); // Reset zoom
     el.vImg.removeAttribute('src');
+    
+    if (!fromPopState) {
+      // If they clicked the close button or pressed Esc, go back in history
+      history.back();
+    }
+
     if (state.lastFocus && state.lastFocus.focus) state.lastFocus.focus();
     state.lastFocus = null;
   }
@@ -368,4 +390,9 @@
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(applyJustifiedLayout, 150);
   });
-})();
+  // Handle phone back button / browser back button
+  window.addEventListener('popstate', (e) => {
+    if (!el.viewer.hidden) {
+      closeViewer(true); // true means it was closed by the back button
+    }
+  });
