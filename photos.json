@@ -1,6 +1,6 @@
 {
   "siteName": "Sehy",
-  "generated": "2026-12-13T20:28:39",
+  "generated": "2026-12-21T11:31:15",
   "home": {
     "src": "images/web/home/i7.jpg",
     "date": "2026-08-05",
@@ -71,10 +71,10 @@
           "thumb": "images/thumbs/bobovac-2026/b3.jpg",
           "full": "images/web/bobovac-2026/b3.jpg",
           "date": "2026-09-26",
-          "w": 1333,
+          "w": 1330,
           "h": 2000,
           "thumb_w": 900,
-          "thumb_h": 1350
+          "thumb_h": 1353
         },
         {
           "thumb": "images/thumbs/bobovac-2026/b4.jpg",
